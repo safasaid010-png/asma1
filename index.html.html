@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حفل إعلان الفائزات</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- مكتبة قصاصات الاحتفال Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <!-- خط Cairo العربي -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+      background: radial-gradient(circle at top, #3b1d6e 0%, #1e0b3b 55%, #110524 100%);
+      color: #fff;
+      min-height: 100vh;
+    }
+    .gold-gradient {
+      background: linear-gradient(135deg, #fde047 0%, #f59e0b 50%, #d97706 100%);
+    }
+    .gold-text {
+      background: linear-gradient(135deg, #fef08a 0%, #facc15 50%, #f59e0b 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.45) translateY(30px); opacity: 0; }
+      70% { transform: scale(1.05) translateY(-4px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes pulseScale {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.13); }
+    }
+    .countdown-pulse {
+      animation: pulseScale 0.85s ease-in-out infinite;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-amber-400 selection:text-purple-950 overflow-x-hidden">
+
+  <div class="max-w-4xl mx-auto px-4 py-6 sm:py-10">
+    <!-- الشريط العلوي -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl gold-gradient flex items-center justify-center text-purple-950 text-2xl shadow-lg shadow-amber-500/25">
+          🏆
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-black gold-text">حفل إعلان الفائزات</h1>
+          <p class="text-xs sm:text-sm text-purple-200/75">عد تنازلي تشويقي وإعلان المراكز بالتتابع</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- زر كتم/تفعيل الصوت -->
+        <button id="soundToggleBtn" type="button" onclick="toggleSoundState()" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold glass-card hover:bg-white/15 transition flex items-center gap-1.5 text-purple-100 cursor-pointer">
+          <span id="soundToggleIcon">🔊</span>
+          <span id="soundToggleText" class="hidden sm:inline">الصوت مفعل</span>
+        </button>
+
+        <!-- زر إظهار/إخفاء لوحة الإعدادات السرية -->
+        <button id="toggleAdminBtn" type="button" onclick="toggleAdminPanel()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold glass-card hover:bg-white/15 transition flex items-center gap-2 text-amber-300 border-amber-400/30 cursor-pointer">
+          <span id="toggleAdminIcon">⚙️</span>
+          <span id="toggleAdminText">تعديل القائمة والمراكز</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- تنبيه داخلي أنيق -->
+    <div id="inlineAlertBox" class="hidden mb-5 p-3.5 rounded-2xl bg-rose-500/20 border border-rose-400/50 text-rose-100 text-xs sm:text-sm font-bold flex items-center justify-between gap-3">
+      <span id="inlineAlertMsg">يرجى التأكد من إدخال اسم فائزة واحدة على الأقل.</span>
+      <button type="button" onclick="hideInlineAlert()" class="text-rose-200 hover:text-white px-2 py-1 cursor-pointer">✕</button>
+    </div>
+
+    <!-- لوحة الإعدادات (مخفية افتراضياً لوضع العرض للجمهور) -->
+    <section id="adminPanel" class="hidden glass-card rounded-3xl p-5 sm:p-6 mb-8 border-amber-400/30 shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-white/10">
+        <div>
+          <h2 class="text-lg font-extrabold text-amber-300">إعدادات المراكز والسحب السرية</h2>
+          <p class="text-xs text-purple-200/80">المراكز مدمجة مسبقاً للمتساويات في الدرجات، واضغطي "إخفاء للعرض" قبل مشاركة الشاشة.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="resetToDefaultWinners()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-purple-100 transition cursor-pointer">
+            استعادة القائمة الافتراضية (8 مراكز)
+          </button>
+          <button type="button" onclick="toggleAdminPanel()" class="px-3.5 py-1.5 rounded-xl gold-gradient text-purple-950 text-xs font-extrabold shadow cursor-pointer">
+            👁️ إخفاء للعرض
+          </button>
+        </div>
+      </div>
+
+      <!-- خيارات التحكم السريعة -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div class="bg-black/25 p-3.5 rounded-2xl border border-white/10">
+          <label for="countdownInput" class="block text-xs font-bold text-purple-200 mb-1.5">مدة العد التنازلي (ثوانٍ)</label>
+          <input id="countdownInput" type="number" min="2" max="30" value="5" class="w-full bg-white/10 border border-white/15 rounded-xl px-3 py-2 text-white font-bold focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div class="bg-black/25 p-3.5 rounded-2xl border border-white/10">
+          <label for="orderSelect" class="block text-xs font-bold text-purple-200 mb-1.5">ترتيب الإعلان</label>
+          <select id="orderSelect" class="w-full bg-purple-950 border border-white/15 rounded-xl px-3 py-2 text-white font-bold focus:outline-none focus:border-amber-400 cursor-pointer">
+            <option value="desc" selected>تشويقي: من المركز الثامن إلى الأول</option>
+            <option value="asc">تصاعدي: من المركز الأول إلى الثامن</option>
+          </select>
+        </div>
+
+        <div class="bg-black/25 p-3.5 rounded-2xl border border-white/10">
+          <label for="soundSelect" class="block text-xs font-bold text-purple-200 mb-1.5">صوت التوتر والتشويق</label>
+          <div class="flex gap-2">
+            <select id="soundSelect" class="w-full bg-purple-950 border border-white/15 rounded-xl px-2.5 py-2 text-white text-xs font-bold focus:outline-none focus:border-amber-400 cursor-pointer">
+              <option value="drum" selected>🥁 قرع طبول متسارع</option>
+              <option value="heart">💓 دقات قلب عميقة</option>
+              <option value="pulse">⚡ نبضات مسابقة سريعة</option>
+            </select>
+            <button onclick="previewTensionSound()" type="button" class="px-3 py-2 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 text-xs font-bold shrink-0 cursor-pointer">
+              تجربة
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- قائمة المراكز -->
+      <div class="mb-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-extrabold text-white">قائمة المراكز المدمجة (<span id="winnersCount">8</span>)</h3>
+          <button onclick="addWinnerSlot()" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-bold cursor-pointer">
+            + إضافة مركز
+          </button>
+        </div>
+        <div id="winnersSlotsContainer" class="grid grid-cols-1 gap-2.5 max-h-80 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- أسماء التمويه -->
+      <div>
+        <label for="decoyNamesInput" class="block text-xs font-bold text-purple-200 mb-1.5">أسماء للتقليب في الخلفية أثناء العد التنازلي (افصلي بينها بفاصلة)</label>
+        <textarea id="decoyNamesInput" rows="2" class="w-full bg-black/25 border border-white/15 rounded-2xl p-3 text-sm text-white placeholder-purple-300/40 focus:outline-none focus:border-amber-400" placeholder="اكتبي أسماء للتقليب...">نسيبة، ريم، ضحى حمد، وعد، اليمامة، جمان، عائشة، بيان، مريم ناصر، زينب، جنات، زمزم</textarea>
+      </div>
+    </section>
+
+    <!-- مسرح العرض الرئيسي -->
+    <main class="glass-card rounded-3xl p-6 sm:p-10 text-center relative overflow-hidden shadow-2xl border-white/15">
+      <div class="absolute -top-24 -right-24 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+      <div class="absolute -bottom-24 -left-24 w-64 h-64 bg-fuchsia-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+      <!-- شاشة البداية -->
+      <div id="idleStage" class="py-8 sm:py-12">
+        <div class="w-24 h-24 mx-auto mb-6 rounded-full bg-amber-400/15 border border-amber-300/30 flex items-center justify-center text-5xl shadow-inner animate-float">
+          👑
+        </div>
+        <h2 class="text-2xl sm:text-4xl font-black mb-3 text-white">مستعدات لإعلان الفائزات؟</h2>
+        <p class="text-sm sm:text-base text-purple-200/80 max-w-md mx-auto mb-8 leading-relaxed">
+          سيتم إجراء عد تنازلي تشويقي لكل مركز وإعلان أسماء الفائزات بالتتابع وسط أجواء احتفالية!
+        </p>
+        <button type="button" onclick="startRaffleSequence()" class="gold-gradient text-purple-950 font-black text-lg sm:text-xl px-10 py-4 rounded-2xl shadow-xl shadow-amber-500/25 hover:scale-105 active:scale-95 transition cursor-pointer">
+          ▶ ابدأ الإعلان الآن!
+        </button>
+      </div>
+
+      <!-- شاشة العد التنازلي -->
+      <div id="countdownStage" class="hidden py-6 sm:py-10">
+        <div class="flex items-center justify-center gap-2 mb-4">
+          <span id="roundProgressBadge" class="px-3.5 py-1 rounded-full bg-white/10 text-purple-200 text-xs font-bold">
+            الجولة 1 من 8
+          </span>
+        </div>
+
+        <div id="currentRankBadge" class="inline-block px-6 py-2 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-300 font-extrabold text-base sm:text-lg mb-4">
+          جاري السحب على المركز...
+        </div>
+
+        <div class="my-3">
+          <div id="countdownNumber" class="text-7xl sm:text-9xl font-black gold-text countdown-pulse leading-none select-none">
+            5
+          </div>
+        </div>
+
+        <div class="mt-6 max-w-md mx-auto bg-black/40 border border-white/15 rounded-2xl py-3.5 px-6">
+          <span class="text-xs text-purple-300/70 block mb-1">يتم الفرز الآن...</span>
+          <div id="shufflingName" class="text-2xl sm:text-3xl font-extrabold text-white tracking-wide truncate">
+            ...
+          </div>
+        </div>
+
+        <button type="button" onclick="stopSequence()" class="mt-8 px-4 py-2 rounded-xl bg-white/10 hover:bg-red-500/30 text-xs font-bold text-purple-200 transition cursor-pointer">
+          إيقاف العرض
+        </button>
+      </div>
+
+      <!-- شاشة الكشف عن المركز الحالي -->
+      <div id="revealStage" class="hidden py-6 sm:py-8">
+        <div id="revealedCard" class="animate-pop max-w-xl mx-auto rounded-3xl p-6 sm:p-8 bg-gradient-to-b from-amber-400/25 to-purple-900/50 border-2 border-amber-300/60 shadow-2xl">
+          <div id="revealedRankLabel" class="inline-block px-5 py-1.5 rounded-full gold-gradient text-purple-950 font-black text-sm sm:text-base mb-4 shadow">
+            المركز الأول
+          </div>
+
+          <!-- حاوية الأسماء (تُعرض بشكل شارات بارزة إذا تعددت الفائزات في نفس المركز) -->
+          <div id="revealedNamesContainer" class="flex flex-wrap items-center justify-center gap-3 my-3">
+          </div>
+
+          <div id="revealedPoints" class="inline-flex items-center gap-1.5 px-5 py-1.5 rounded-xl bg-black/35 text-amber-300 font-extrabold text-base sm:text-lg mt-3">
+            ⭐ 25 نقطة
+          </div>
+        </div>
+
+        <!-- شريط الانتقال للمركز التالي -->
+        <div id="nextControls" class="mt-7 max-w-md mx-auto">
+          <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mb-3.5">
+            <div id="autoNextBar" class="h-full gold-gradient w-0 transition-all duration-100"></div>
+          </div>
+          <div class="flex items-center justify-center gap-3">
+            <button type="button" onclick="proceedToNextWinner()" class="px-6 py-2.5 rounded-xl gold-gradient text-purple-950 font-extrabold text-sm shadow-lg hover:scale-105 transition cursor-pointer">
+              المركز التالي فوراً ⏭
+            </button>
+            <button type="button" onclick="stopSequence()" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-purple-200 cursor-pointer">
+              إيقاف
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- شاشة اكتمال جميع الفائزات -->
+      <div id="completedBanner" class="hidden mt-4 p-5 rounded-2xl bg-emerald-500/20 border border-emerald-400/40">
+        <h3 class="text-xl sm:text-2xl font-black text-emerald-300 mb-1">🎉 مبارك لجميع الفائزات! 🎉</h3>
+        <p class="text-xs sm:text-sm text-emerald-100/80 mb-4">اكتمل إعلان جميع المراكز بنجاح</p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <button type="button" onclick="copyResults()" class="px-5 py-2.5 rounded-xl gold-gradient text-purple-950 font-extrabold text-xs sm:text-sm shadow cursor-pointer">
+            📋 نسخ قائمة الفائزات
+          </button>
+          <button type="button" onclick="resetStage()" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs sm:text-sm cursor-pointer">
+            🔄 إعادة العرض من البداية
+          </button>
+        </div>
+        <p id="copyFeedback" class="text-xs text-amber-300 font-bold mt-2.5 hidden">تم نسخ القائمة إلى الحافظة بنجاح!</p>
+      </div>
+    </main>
+
+    <!-- لوحة الفائزات المعلَنات -->
+    <section id="announcedSection" class="hidden mt-8">
+      <div class="flex items-center justify-between mb-4 px-1">
+        <h3 class="text-lg sm:text-xl font-black text-amber-300 flex items-center gap-2">
+          <span>🏅</span> لوحة الشرف والفائزات
+        </h3>
+        <span id="announcedProgress" class="text-xs font-bold text-purple-200/75"></span>
+      </div>
+      <div id="announcedGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+    </section>
+  </div>
+
+  <!-- عنصر مساعد للنسخ الآمن داخل الإطارات المدمجة -->
+  <textarea id="clipboardHelper" class="sr-only" aria-hidden="true"></textarea>
+
+  <script>
+    // القائمة الافتراضية المدمجة للمراكز الثمانية حسب الدرجات المتساوية
+    const DEFAULT_WINNERS = [
+      { rank: 1, name: "نسيبة", points: "25 نقطة" },
+      { rank: 2, name: "ريم", points: "23 نقطة" },
+      { rank: 3, name: "ضحى حمد • وعد • اليمامة", points: "22 نقطة" },
+      { rank: 4, name: "جمان", points: "21 نقطة" },
+      { rank: 5, name: "عائشة", points: "20 نقطة" },
+      { rank: 6, name: "بيان • مريم ناصر • زينب", points: "19 نقطة" },
+      { rank: 7, name: "جنات", points: "18 نقطة" },
+      { rank: 8, name: "زمزم", points: "15 نقطة" }
+    ];
+
+    const RANK_TITLES = [
+      "المركز الأول 🥇", "المركز الثاني 🥈", "المركز الثالث 🥉",
+      "المركز الرابع", "المركز الخامس", "المركز السادس",
+      "المركز السابع", "المركز الثامن", "المركز التاسع",
+      "المركز العاشر", "المركز الحادي عشر", "المركز الثاني عشر"
+    ];
+
+    let winnersList = JSON.parse(JSON.stringify(DEFAULT_WINNERS));
+    let queue = [];
+    let currentIndex = 0;
+    let announcedList = [];
+    let isRunning = false;
+    let isSoundEnabled = true;
+    let countdownTimer = null;
+    let shuffleTimer = null;
+    let nextTimer = null;
+    let audioCtx = null;
+
+    function getRankLabel(rankNum) {
+      return RANK_TITLES[rankNum - 1] || `المركز ${rankNum}`;
+    }
+
+    function splitNames(nameString) {
+      return (nameString || "").split(/[•،,]+/).map(n => n.trim()).filter(Boolean);
+    }
+
+    function escapeHtml(str) {
+      return (str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function showInlineAlert(msg) {
+      const box = document.getElementById('inlineAlertBox');
+      document.getElementById('inlineAlertMsg').textContent = msg;
+      box.classList.remove('hidden');
+    }
+
+    function hideInlineAlert() {
+      document.getElementById('inlineAlertBox').classList.add('hidden');
+    }
+
+    function toggleSoundState() {
+      isSoundEnabled = !isSoundEnabled;
+      document.getElementById('soundToggleIcon').textContent = isSoundEnabled ? '🔊' : '🔇';
+      document.getElementById('soundToggleText').textContent = isSoundEnabled ? 'الصوت مفعل' : 'الصوت مكتوم';
+      if (isSoundEnabled) initAudio();
+    }
+
+    function initAudio() {
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      } catch (e) {}
+    }
+
+    function playTensionTick(progressRatio) {
+      if (!isSoundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const type = document.getElementById('soundSelect').value;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        if (type === 'drum') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(115 + progressRatio * 95, now);
+          osc.frequency.exponentialRampToValueAtTime(45, now + 0.11);
+          gain.gain.setValueAtTime(0.32 + progressRatio * 0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.12);
+        } else if (type === 'heart') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(68 + progressRatio * 22, now);
+          osc.frequency.exponentialRampToValueAtTime(30, now + 0.18);
+          gain.gain.setValueAtTime(0.48, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.19);
+        } else {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(320 + progressRatio * 420, now);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        }
+      } catch (e) {}
+    }
+
+    function playWinFanfare() {
+      if (!isSoundEnabled) return;
+      try {
+        initAudio();
+        if (!audioCtx) return;
+        const notes = [523.25, 659.25, 783.99, 1046.50];
+        notes.forEach((freq, idx) => {
+          const now = audioCtx.currentTime + idx * 0.09;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.28, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        });
+      } catch (e) {}
+    }
+
+    function previewTensionSound() {
+      if (!isSoundEnabled) toggleSoundState();
+      let step = 0;
+      const interval = setInterval(() => {
+        playTensionTick(step / 8);
+        step++;
+        if (step > 8) {
+          clearInterval(interval);
+          setTimeout(playWinFanfare, 150);
+        }
+      }, 140);
+    }
+
+    function renderAdminSlots() {
+      const container = document.getElementById('winnersSlotsContainer');
+      document.getElementById('winnersCount').textContent = winnersList.length;
+      container.innerHTML = '';
+      winnersList.forEach((item, index) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center gap-2 bg-black/30 p-2.5 rounded-xl border border-white/10';
+        row.innerHTML = `
+          <span class="text-xs font-extrabold text-amber-300 w-28 shrink-0">${getRankLabel(index + 1)}</span>
+          <input type="text" value="${escapeHtml(item.name)}" oninput="updateWinnerField(${index}, 'name', this.value)" placeholder="اسم الفائزة أو الفائزات (افصلي بـ •)" class="w-full bg-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white font-bold focus:outline-none focus:border-amber-400" />
+          <input type="text" value="${escapeHtml(item.points)}" oninput="updateWinnerField(${index}, 'points', this.value)" placeholder="النقاط" class="w-24 bg-white/10 rounded-lg px-2 py-1.5 text-xs text-amber-200 font-bold text-center focus:outline-none" />
+          <button type="button" onclick="removeWinnerSlot(${index})" class="text-red-400 hover:text-red-300 px-1.5 text-sm font-bold cursor-pointer" title="حذف">✕</button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function updateWinnerField(index, field, val) {
+      winnersList[index][field] = val;
+      winnersList[index].rank = index + 1;
+    }
+
+    function addWinnerSlot() {
+      winnersList.push({ rank: winnersList.length + 1, name: "", points: "" });
+      renderAdminSlots();
+    }
+
+    function removeWinnerSlot(index) {
+      if (winnersList.length <= 1) return;
+      winnersList.splice(index, 1);
+      winnersList.forEach((w, i) => w.rank = i + 1);
+      renderAdminSlots();
+    }
+
+    function resetToDefaultWinners() {
+      winnersList = JSON.parse(JSON.stringify(DEFAULT_WINNERS));
+      renderAdminSlots();
+      hideInlineAlert();
+    }
+
+    function toggleAdminPanel() {
+      const panel = document.getElementById('adminPanel');
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        document.getElementById('toggleAdminIcon').textContent = '👁️';
+        document.getElementById('toggleAdminText').textContent = 'إخفاء الإعدادات للعرض';
+      } else {
+        panel.classList.add('hidden');
+        document.getElementById('toggleAdminIcon').textContent = '⚙️';
+        document.getElementById('toggleAdminText').textContent = 'تعديل القائمة والمراكز';
+      }
+    }
+
+    // استخراج جميع الأسماء الفردية للتقليب السريع أثناء العد التنازلي
+    function getAllShufflingNames() {
+      const individualWinnerNames = winnersList.flatMap(w => splitNames(w.name));
+      const decoysRaw = document.getElementById('decoyNamesInput').value || "";
+      const decoys = splitNames(decoysRaw);
+      const combined = [...new Set([...individualWinnerNames, ...decoys])];
+      return combined.length ? combined : ["نسيبة", "ريم", "ضحى حمد", "وعد", "اليمامة", "جمان", "عائشة", "بيان", "مريم ناصر", "زينب", "جنات", "زمزم"];
+    }
+
+    function startRaffleSequence() {
+      hideInlineAlert();
+      initAudio();
+
+      const validList = winnersList
+        .map((w, idx) => ({ rank: idx + 1, name: (w.name || "").trim(), points: (w.points || "").trim() }))
+        .filter(w => w.name.length > 0);
+
+      if (!validList.length) {
+        showInlineAlert("يرجى إدخال اسم فائزة واحدة على الأقل في لوحة الإعدادات.");
+        return;
+      }
+
+      // إخفاء لوحة الإعدادات تلقائياً عند بدء العرض للجمهور
+      document.getElementById('adminPanel').classList.add('hidden');
+      document.getElementById('toggleAdminIcon').textContent = '⚙️';
+      document.getElementById('toggleAdminText').textContent = 'تعديل القائمة والمراكز';
+
+      const order = document.getElementById('orderSelect').value;
+      queue = order === 'desc' ? [...validList].reverse() : [...validList];
+      currentIndex = 0;
+      announcedList = [];
+      isRunning = true;
+
+      document.getElementById('idleStage').classList.add('hidden');
+      document.getElementById('completedBanner').classList.add('hidden');
+      document.getElementById('announcedGrid').innerHTML = '';
+      document.getElementById('announcedSection').classList.add('hidden');
+
+      runStepForCurrentWinner();
+    }
+
+    function runStepForCurrentWinner() {
+      if (!isRunning || currentIndex >= queue.length) {
+        finishAllWinners();
+        return;
+      }
+
+      const target = queue[currentIndex];
+      const totalSeconds = Math.max(2, Math.min(30, parseInt(document.getElementById('countdownInput').value, 10) || 5));
+      let remaining = totalSeconds;
+
+      document.getElementById('revealStage').classList.add('hidden');
+      document.getElementById('countdownStage').classList.remove('hidden');
+      document.getElementById('roundProgressBadge').textContent = `الجولة ${currentIndex + 1} من ${queue.length}`;
+      document.getElementById('currentRankBadge').textContent = `جاري السحب على ${getRankLabel(target.rank)}...`;
+      document.getElementById('countdownNumber').textContent = remaining;
+
+      const namesPool = getAllShufflingNames();
+      clearInterval(shuffleTimer);
+      shuffleTimer = setInterval(() => {
+        const randName = namesPool[Math.floor(Math.random() * namesPool.length)];
+        document.getElementById('shufflingName').textContent = randName;
+      }, 75);
+
+      let tickCount = 0;
+      const totalTicks = totalSeconds * 4;
+      clearInterval(countdownTimer);
+      countdownTimer = setInterval(() => {
+        tickCount++;
+        playTensionTick(tickCount / totalTicks);
+
+        if (tickCount % 4 === 0) {
+          remaining--;
+          if (remaining > 0) {
+            document.getElementById('countdownNumber').textContent = remaining;
+          } else {
+            clearInterval(countdownTimer);
+            clearInterval(shuffleTimer);
+            revealCurrentWinner(target);
+          }
+        }
+      }, 250);
+    }
+
+    function revealCurrentWinner(winner) {
+      document.getElementById('countdownStage').classList.add('hidden');
+      document.getElementById('revealStage').classList.remove('hidden');
+
+      const card = document.getElementById('revealedCard');
+      card.classList.remove('animate-pop');
+      void card.offsetWidth;
+      card.classList.add('animate-pop');
+
+      document.getElementById('revealedRankLabel').textContent = getRankLabel(winner.rank);
+
+      // عرض أسماء المركز الحالي (سواء اسم واحد أو عدة أسماء مشتركة في نفس المركز)
+      const namesArray = splitNames(winner.name);
+      const namesContainer = document.getElementById('revealedNamesContainer');
+      if (namesArray.length > 1) {
+        namesContainer.innerHTML = namesArray.map(n => `
+          <span class="px-5 py-2.5 rounded-2xl bg-white/15 border border-amber-300/40 text-2xl sm:text-4xl font-black text-white shadow-md">
+            ${escapeHtml(n)}
+          </span>
+        `).join('');
+      } else {
+        namesContainer.innerHTML = `
+          <div class="text-3xl sm:text-5xl font-black text-white my-1">
+            ${escapeHtml(winner.name)}
+          </div>
+        `;
+      }
+
+      const ptsEl = document.getElementById('revealedPoints');
+      if (winner.points) {
+        ptsEl.textContent = `⭐ ${winner.points}`;
+        ptsEl.classList.remove('hidden');
+      } else {
+        ptsEl.classList.add('hidden');
+      }
+
+      playWinFanfare();
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 95, spread: 80, origin: { y: 0.6 } });
+      }
+
+      announcedList.push(winner);
+      renderAnnouncedGrid();
+
+      clearInterval(nextTimer);
+      if (currentIndex < queue.length - 1) {
+        document.getElementById('nextControls').classList.remove('hidden');
+        const bar = document.getElementById('autoNextBar');
+        bar.style.width = '0%';
+        let elapsed = 0;
+        const waitMs = 3800;
+        nextTimer = setInterval(() => {
+          elapsed += 100;
+          bar.style.width = `${Math.min(100, (elapsed / waitMs) * 100)}%`;
+          if (elapsed >= waitMs) {
+            clearInterval(nextTimer);
+            proceedToNextWinner();
+          }
+        }, 100);
+      } else {
+        document.getElementById('nextControls').classList.add('hidden');
+        setTimeout(finishAllWinners, 1800);
+      }
+    }
+
+    function proceedToNextWinner() {
+      clearInterval(nextTimer);
+      currentIndex++;
+      runStepForCurrentWinner();
+    }
+
+    function renderAnnouncedGrid() {
+      const section = document.getElementById('announcedSection');
+      const grid = document.getElementById('announcedGrid');
+      section.classList.remove('hidden');
+      document.getElementById('announcedProgress').textContent = `تم إعلان ${announcedList.length} من ${queue.length} مراكز`;
+
+      const sorted = [...announcedList].sort((a, b) => a.rank - b.rank);
+      grid.innerHTML = sorted.map(w => {
+        const names = splitNames(w.name);
+        const namesHtml = names.length > 1
+          ? `<div class="flex flex-wrap gap-1.5 mt-1.5">${names.map(n => `<span class="px-2.5 py-0.5 rounded-lg bg-white/10 text-white text-sm sm:text-base font-extrabold">${escapeHtml(n)}</span>`).join('')}</div>`
+          : `<span class="text-lg sm:text-xl font-black text-white block mt-0.5">${escapeHtml(w.name)}</span>`;
+
+        return `
+          <div class="glass-card rounded-2xl p-4 flex items-start justify-between gap-3 border border-amber-300/25 animate-pop">
+            <div>
+              <span class="text-xs font-extrabold text-amber-300 block">${getRankLabel(w.rank)}</span>
+              ${namesHtml}
+            </div>
+            ${w.points ? `<span class="px-3 py-1 rounded-xl bg-amber-400/15 text-amber-300 text-xs font-extrabold shrink-0">${escapeHtml(w.points)}</span>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function finishAllWinners() {
+      isRunning = false;
+      clearInterval(countdownTimer);
+      clearInterval(shuffleTimer);
+      clearInterval(nextTimer);
+      document.getElementById('completedBanner').classList.remove('hidden');
+      if (typeof confetti === 'function') {
+        confetti({ particleCount: 150, spread: 100, origin: { y: 0.5 } });
+      }
+    }
+
+    function stopSequence() {
+      isRunning = false;
+      clearInterval(countdownTimer);
+      clearInterval(shuffleTimer);
+      clearInterval(nextTimer);
+      document.getElementById('countdownStage').classList.add('hidden');
+      document.getElementById('revealStage').classList.add('hidden');
+      document.getElementById('idleStage').classList.remove('hidden');
+    }
+
+    function resetStage() {
+      stopSequence();
+      document.getElementById('completedBanner').classList.add('hidden');
+      document.getElementById('announcedSection').classList.add('hidden');
+    }
+
+    function copyResults() {
+      const sorted = [...announcedList].sort((a, b) => a.rank - b.rank);
+      const text = "🏆 قائمة الفائزات 🏆\n\n" + sorted.map(w => {
+        const cleanNames = splitNames(w.name).join(" ، ");
+        return `${getRankLabel(w.rank)}: ${cleanNames}${w.points ? ` (${w.points})` : ''}`;
+      }).join("\n");
+
+      const helper = document.getElementById('clipboardHelper');
+      helper.value = text;
+      helper.select();
+      helper.setSelectionRange(0, 99999);
+
+      try {
+        const copied = document.execCommand('copy');
+        if (copied) {
+          const fb = document.getElementById('copyFeedback');
+          fb.classList.remove('hidden');
+          setTimeout(() => fb.classList.add('hidden'), 2500);
+        }
+      } catch (e) {}
+    }
+
+    // تهيئة أولية
+    renderAdminSlots();
+  </script>
+</body>
+</html>
